@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>IUL Actuarial Intelligence - Pro Version</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #0f172a; --accent: #2563eb; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        .controls-top { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); 
+            gap: 15px; 
+            margin-bottom: 20px; 
+        }
+        .card { background: #ffffff; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .card h3 { font-size: 11px; color: #64748b; text-transform: uppercase; margin-top: 0; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 12px; }
+        .input-group { margin-bottom: 12px; }
+        .input-group label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+        input[type="range"], select { width: 100%; accent-color: var(--accent); cursor: pointer; }
+        select { padding: 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-size: 12px; }
+        .diag-bar { padding: 12px; border-radius: 6px; font-size: 13px; margin-bottom: 20px; display: none; border-left: 4px solid; }
+        .diag-warning { background: #fff7ed; border-color: #f97316; color: #9a3412; }
+        .diag-success { background: #f0fdf4; border-color: #22c55e; color: #166534; }
+        .chart-box { height: 450px; position: relative; border: 1px solid #f1f5f9; border-radius: 8px; padding: 10px; }
+        .disclaimer { font-size: 10px; color: #94a3b8; margin-top: 20px; text-align: center; line-height: 1.5; }
+        .highlight { color: var(--accent); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div style="margin-bottom: 20px; border-left: 4px solid var(--accent); padding-left: 15px;">
+        <h2 style="margin:0; color:var(--primary);">IUL 资产灵敏度高级模拟系统</h2>
+        <span style="font-size: 12px; color: #94a3b8;">核心引擎：2015 VBT Select & Ultimate Table</span>
+    </div>
+
+    <div class="controls-top">
+        <div class="card">
+            <h3>1. 被保人风险画像</h3>
+            <div class="input-group">
+                <label>投保年龄: <span id="age-val" class="highlight">35</span></label>
+                <input type="range" id="age-in" min="18" max="75" value="35">
+            </div>
+            <div class="input-group">
+                <label>年龄定义 (Age Basis)</label>
+                <select id="age-def">
+                    <option value="N">ANB (Age Nearest Birthday)</option>
+                    <option value="L">ALB (Age Last Birthday)</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>风险类别 (Underwriting)</label>
+                <select id="risk-base">
+                    <option value="MNS">男性 - 非吸烟</option>
+                    <option value="FNS">女性 - 非吸烟</option>
+                    <option value="MSM">男性 - 吸烟</option>
+                    <option value="FSM">女性 - 吸烟</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>2. 死亡赔付模式 (DB Option)</h3>
+            <div class="input-group">
+                <label>赔付逻辑开关</label>
+                <select id="db-option">
+                    <option value="A">Option A (Level DB)</option>
+                    <option value="B">Option B (Increasing DB)</option>
+                </select>
+            </div>
+            <p style="font-size: 10px; color: #64748b;">* Option A 会随着 CV 增加而降低保司风险成本。</p>
+        </div>
+
+        <div class="card">
+            <h3>3. 缴费与市场环境</h3>
+            <div class="input-group">
+                <label>缴费年限: <span id="term-val" class="highlight">20</span>年</label>
+                <input type="range" id="term-in" min="1" max="35" value="20">
+            </div>
+            <div class="input-group">
+                <label>年度保费: $<span id="prem-val" class="highlight">10,000</span></label>
+                <input type="range" id="prem-in" min="5000" max="50000" step="1000" value="10000">
+            </div>
+            <div class="input-group">
+                <label>预期分红上限 (Cap): <span id="cap-val" class="highlight">10%</span></label>
+                <input type="range" id="cap-in" min="5" max="15" value="10">
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>4. 退休提领策略</h3>
+            <div class="input-group">
+                <label>提领起始年份 (Yr): <span id="withdraw-start-val" class="highlight">21</span></label>
+                <input type="range" id="withdraw-start-in" min="2" max="50" value="21">
+            </div>
+            <div class="input-group">
+                <label>年度提领额度: $<span id="inc-val" class="highlight">0</span></label>
+                <input type="range" id="inc-in" min="0" max="100000" step="5000" value="0">
+            </div>
+            <p style="font-size: 10px; color: #64748b;">* 调整起始年份以模拟不同退休规划时间点。</p>
+        </div>
+    </div>
+
+    <div id="diag" class="diag-bar"></div>
+
+    <div class="chart-box">
+        <canvas id="mainChart"></canvas>
+    </div>
+
+    <div class="disclaimer">
+        <b>精算声明：</b>本模拟系统基于 2015 VBT 真实数据查表。计算结果受市场波动及费用扣除影响，仅供演示参考。
+    </div>
+</div>
+
+<script>
+let vbtData = null;
+let chart;
+
+async function init() {
+    try {
+        const resp = await fetch('./vbt_rates.json');
+        vbtData = await resp.json();
+        setupChart();
+        update();
+    } catch (e) {
+        console.error("Data load error");
+    }
+}
+
+function lookupQx(riskBase, ageDef, issueAge, duration) {
+    const key = riskBase + ageDef;
+    const table = vbtData[key];
+    const attainedAge = issueAge + duration - 1;
+    if (duration <= 25) {
+        const selectRates = table.select[issueAge.toString()];
+        if (selectRates) return selectRates[duration - 1] / 1000;
+    }
+    const ultRate = table.ultimate[attainedAge.toString()];
+    return (ultRate || 500) / 1000;
+}
+
+function update() {
+    if (!vbtData) return;
+
+    const age = parseInt(document.getElementById('age-in').value);
+    const riskBase = document.getElementById('risk-base').value;
+    const ageDef = document.getElementById('age-def').value;
+    const dbOpt = document.getElementById('db-option').value;
+    const term = parseInt(document.getElementById('term-in').value);
+    const premium = parseFloat(document.getElementById('prem-in').value);
+    const incStart = parseInt(document.getElementById('withdraw-start-in').value);
+    const income = parseFloat(document.getElementById('inc-in').value);
+    const cap = parseInt(document.getElementById('cap-in').value) / 100;
+
+    // 更新文本
+    document.getElementById('age-val').innerText = age;
+    document.getElementById('term-val').innerText = term;
+    document.getElementById('prem-val').innerText = premium.toLocaleString();
+    document.getElementById('withdraw-start-val').innerText = incStart;
+    document.getElementById('inc-val').innerText = income.toLocaleString();
+    document.getElementById('cap-val').innerText = (cap * 100).toFixed(0) + "%";
+
+    let cv = 0, points = [], labels = [];
+    let faceAmount = premium * 50;
+
+    for (let yr = 1; yr <= 60; yr++) { // 延长至60年观察期
+        const qx = lookupQx(riskBase, ageDef, age, yr);
+        const currentPrem = (yr <= term) ? premium : 0;
+        
+        // 核心修改：使用 incStart 变量决定何时开始提领
+        const currentWithdraw = (yr >= incStart) ? income : 0;
+        
+        const market = [0.12, -0.05, 0.08, 0.2][yr % 4];
+        const credited = Math.max(0, Math.min(market, cap));
+
+        let nar = (dbOpt === 'A') ? Math.max(0, faceAmount - cv) : faceAmount;
+        const coi = qx * nar;
+
+        cv = (cv + currentPrem - currentWithdraw - (currentPrem * 0.02)) * (1 + credited) - coi;
+        if (cv < 0) cv = 0;
+
+        labels.push("Age " + (age + yr - 1));
+        points.push(Math.round(cv));
+    }
+
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = points;
+    chart.update();
+
+    const diag = document.getElementById('diag');
+    diag.style.display = 'block';
+    if (cv === 0) {
+        diag.className = 'diag-bar diag-warning';
+        const failureAge = age + points.indexOf(0);
+        diag.innerHTML = `⚠️ <b>警告：</b>保单在 Age ${failureAge} 失效。尝试将提领起始年推迟到 ${incStart + 5} 年或切换至 Option A。`;
+    } else {
+        diag.className = 'diag-bar diag-success';
+        diag.innerHTML = `✅ <b>稳健：</b>在该配置下保单表现良好，退休金计划具有可行性。`;
+    }
+}
+
+function setupChart() {
+    const ctx = document.getElementById('mainChart').getContext('2d');
+    chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: '现金价值 (Cash Value)',
+                data: [],
+                borderColor: '#2563eb',
+                borderWidth: 3,
+                fill: true,
+                backgroundColor: 'rgba(37, 99, 235, 0.05)',
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { ticks: { callback: v => '$' + v.toLocaleString() } } }
+        }
+    });
+}
+
+window.onload = init;
+document.querySelectorAll('input, select').forEach(el => el.oninput = update);
+</script>
+</body>
+</html>
